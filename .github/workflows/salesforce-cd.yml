@@ -1,0 +1,44 @@
+
+name: Salesforce CD
+
+on:
+  push:
+    branches:
+      - develop
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-salesforce:
+    name: Deploy Salesforce Metadata
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Salesforce CLI
+        run: npm install --global @salesforce/cli
+
+      - name: Authenticate to Salesforce
+        env:
+          SF_SFDX_AUTH_URL: ${{ secrets.SF_SFDX_AUTH_URL }}
+        run: |
+          printf '%s' "$SF_SFDX_AUTH_URL" > auth.txt
+          sf org login sfdx-url --sfdx-url-file auth.txt --alias cd-org --set-default
+          rm auth.txt
+
+      - name: Deploy Apex classes and run tests
+        run: |
+          sf project deploy start \
+            --source-dir force-app/main/default/classes \
+            --target-org cd-org \
+            --test-level RunSpecifiedTests \
+            --tests AdmissionValidatorTest \
+            --wait 30
